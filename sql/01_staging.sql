@@ -57,6 +57,12 @@ FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '"'
 LINES TERMINATED BY '\n'
 IGNORE 1 LINES;
 
+-- If a CSV was saved with Windows line endings (CRLF), the last column of
+-- each row ends with a hidden '\r'. Remove it so the ETL sees clean values.
+UPDATE stg_sales       SET discount_amount   = TRIM(TRAILING '\r' FROM discount_amount);
+UPDATE stg_games       SET release_date      = TRIM(TRAILING '\r' FROM release_date);
+UPDATE stg_storefronts SET platform_category = TRIM(TRAILING '\r' FROM platform_category);
+
 -- Quick look at what was loaded
 SELECT 'stg_sales' AS staging_table, COUNT(*) AS row_count FROM stg_sales
 UNION ALL SELECT 'stg_games', COUNT(*) FROM stg_games

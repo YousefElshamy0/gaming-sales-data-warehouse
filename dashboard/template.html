@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIH Goons Games – Sales Dashboard</title>
+<style>
+  :root {
+    --navy: #1B2A3A; --teal: #0F7C7A; --teal-mid: #7FB8B4; --teal-light: #E3F1EF;
+    --coral: #E0785A; --coral-light: #FBE9E3; --grey: #6B7785; --line: #DCE3E8;
+    --bg: #F4F7F8; --card: #FFFFFF;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--navy);
+         font-family: "Segoe UI", Calibri, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif; }
+  header { background: var(--navy); color: #fff; padding: 18px 28px; display: flex; align-items: center;
+           justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 24px; font-weight: 700; }
+  header p { margin: 4px 0 0; color: var(--teal-mid); font-size: 14px; }
+  .btn { background: transparent; color: #fff; border: 1px solid var(--teal-mid); border-radius: 8px;
+         padding: 8px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+  .btn:hover { background: rgba(255,255,255,.08); }
+  main { padding: 20px 28px 32px; max-width: 1600px; margin: 0 auto; }
+  .filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 10px; }
+  .slicer { background: var(--card); border-radius: 12px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(27,42,58,.06); }
+  .slicer h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--grey); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); background: #fff; color: var(--navy); border-radius: 999px;
+          padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip:hover { border-color: var(--teal); }
+  .chip.on { background: var(--teal); border-color: var(--teal); color: #fff; }
+  .status { font-size: 14px; color: var(--grey); margin: 4px 2px 16px; min-height: 20px; }
+  .status b { color: var(--navy); }
+  .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .kpi { background: var(--card); border-radius: 12px; padding: 14px 18px; box-shadow: 0 1px 2px rgba(27,42,58,.06); }
+  .kpi .label { font-size: 13px; color: var(--grey); }
+  .kpi .value { font-size: 30px; font-weight: 700; margin-top: 4px; color: var(--teal); white-space: nowrap; }
+  .kpi.accent .value { color: var(--coral); }
+  .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+  .panel { background: var(--card); border-radius: 12px; padding: 14px 16px 12px; box-shadow: 0 1px 2px rgba(27,42,58,.06); min-width: 0; }
+  .panel h2 { margin: 0; font-size: 16px; }
+  .panel .hint { font-size: 12px; color: var(--grey); margin: 2px 0 8px; }
+  .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .back { display: none; border: 1px solid var(--line); background: #fff; color: var(--navy); border-radius: 8px;
+          padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  .back.show { display: inline-block; }
+  .chart { position: relative; height: 290px; }
+  .chart.tall { height: 330px; }
+  .span-8 { grid-column: span 8; } .span-4 { grid-column: span 4; } .span-6 { grid-column: span 6; }
+  .span-3 { grid-column: span 3; } .span-5 { grid-column: span 5; } .span-12 { grid-column: span 12; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { color: var(--grey); font-weight: 600; }
+  tfoot td { font-weight: 700; border-top: 2px solid var(--navy); border-bottom: none; }
+  .table-wrap { overflow-x: auto; }
+  footer { margin-top: 18px; font-size: 12.5px; color: var(--grey); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .ok { color: var(--teal); font-weight: 600; }
+  @media (max-width: 1100px) {
+    .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .span-8, .span-4, .span-6, .span-5, .span-3 { grid-column: span 12; }
+  }
+  @media (max-width: 640px) {
+    main, header { padding-left: 16px; padding-right: 16px; }
+    .kpis, .filters { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>DIH Goons Games — Sales Dashboard 2025</h1>
+    <p>Data warehouse: dih_dw star schema (FactSales + 4 dimensions) · synthetic data for a fictional company</p>
+  </div>
+  <button class="btn" id="reset">Reset all filters</button>
+</header>
+
+<main>
+  <section class="filters" aria-label="Filters">
+    <div class="slicer"><h3>Month</h3><div class="chips" id="f-month"></div></div>
+    <div class="slicer"><h3>Genre</h3><div class="chips" id="f-genre"></div></div>
+    <div class="slicer"><h3>Storefront</h3><div class="chips" id="f-store"></div></div>
+    <div class="slicer"><h3>Region</h3><div class="chips" id="f-region"></div></div>
+  </section>
+  <div class="status" id="status"></div>
+
+  <section class="kpis" aria-label="Key figures">
+    <div class="kpi"><div class="label">Net sales</div><div class="value" id="k-net">–</div></div>
+    <div class="kpi"><div class="label">Licenses sold</div><div class="value" id="k-lic">–</div></div>
+    <div class="kpi"><div class="label">Gross sales</div><div class="value" id="k-gross">–</div></div>
+    <div class="kpi accent"><div class="label">Discount % of gross</div><div class="value" id="k-disc">–</div></div>
+    <div class="kpi"><div class="label">Avg net price / license</div><div class="value" id="k-avg">–</div></div>
+  </section>
+
+  <section class="grid">
+    <div class="panel span-8">
+      <div class="panel-head">
+        <div><h2 id="trend-title">Net sales by month — full price vs discounted</h2>
+          <div class="hint" id="trend-hint">Roll-up level: month. Click a month bar to drill down to its days.</div></div>
+        <button class="back" id="back">← Back to months</button>
+      </div>
+      <div class="chart tall"><canvas id="c-trend"></canvas></div>
+    </div>
+    <div class="panel span-4">
+      <h2>Net sales by genre</h2><div class="hint">Q1 · click a bar to filter by that genre</div>
+      <div class="chart tall"><canvas id="c-genre"></canvas></div>
+    </div>
+
+    <div class="panel span-5">
+      <h2>Top 10 games by net sales</h2><div class="hint">Q1 · which games earn the most</div>
+      <div class="chart"><canvas id="c-games"></canvas></div>
+    </div>
+    <div class="panel span-3">
+      <h2>Licenses by storefront</h2><div class="hint">Q2 · click to slice</div>
+      <div class="chart"><canvas id="c-store"></canvas></div>
+    </div>
+    <div class="panel span-4">
+      <h2>Licenses by region</h2><div class="hint">Q2 · click to filter</div>
+      <div class="chart"><canvas id="c-region"></canvas></div>
+    </div>
+
+    <div class="panel span-12">
+      <h2>Pivot: net sales by month × storefront</h2>
+      <div class="hint">Months as rows, storefronts as columns (same as the PIVOT query in 05_analysis.sql)</div>
+      <div class="table-wrap"><table id="pivot"></table></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Net sales = gross sales − discount, before taxes, refunds and fees (not profit). Discount comparisons show association, not causation.</span>
+    <span id="recon"></span>
+  </footer>
+</main>
+
+<script>/*__CHARTJS__*/</script>
+<script>
+/*__DATA__*/
+
+// ----------------------------------------------------------------- helpers
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const C = { navy: "#1B2A3A", teal: "#0F7C7A", mid: "#7FB8B4", coral: "#E0785A", grey: "#6B7785", line: "#E3E8EC" };
+const money0 = v => "$" + Math.round(v).toLocaleString("en-US");
+const moneyK = v => Math.abs(v) >= 1000 ? "$" + (v / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 }) + "K" : money0(v);
+const money2 = v => "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const int = v => Math.round(v).toLocaleString("en-US");
+
+// Fact row layout: [month, day, game, store, region, quantity, gross, discount]
+const F = { M: 0, D: 1, G: 2, S: 3, R: 4, Q: 5, GROSS: 6, DISC: 7 };
+const genres = [...new Set(DATA.games.map(g => g[1]))].sort();
+const regionGroups = [...new Set(DATA.regions.map(r => r[1]))];
+const gameGenre = DATA.games.map(g => genres.indexOf(g[1]));
+const regionGroupOf = DATA.regions.map(r => regionGroups.indexOf(r[1]));
+
+// Filter state: empty set = everything selected
+const state = { month: new Set(), genre: new Set(), store: new Set(), region: new Set(), drillMonth: null };
+
+function passes(r, skip) {
+  if (skip !== "month" && state.month.size && !state.month.has(r[F.M])) return false;
+  if (skip !== "genre" && state.genre.size && !state.genre.has(gameGenre[r[F.G]])) return false;
+  if (skip !== "store" && state.store.size && !state.store.has(r[F.S])) return false;
+  if (skip !== "region" && state.region.size && !state.region.has(regionGroupOf[r[F.R]])) return false;
+  return true;
+}
+
+// ----------------------------------------------------------------- slicers
+function buildChips(id, labels, key) {
+  const box = document.getElementById(id);
+  labels.forEach((label, i) => {
+    const value = key === "month" ? i + 1 : i;
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = label; b.dataset.value = value;
+    b.addEventListener("click", () => toggle(key, value));
+    box.appendChild(b);
+  });
+}
+function toggle(key, value) {
+  const set = state[key];
+  set.has(value) ? set.delete(value) : set.add(value);
+  if (key === "month") state.drillMonth = null;
+  render();
+}
+function syncChips() {
+  for (const [id, key] of [["f-month","month"],["f-genre","genre"],["f-store","store"],["f-region","region"]]) {
+    document.querySelectorAll("#" + id + " .chip").forEach(b => b.classList.toggle("on", state[key].has(Number(b.dataset.value))));
+  }
+  const parts = [];
+  if (state.month.size) parts.push("Month: " + [...state.month].sort((a,b)=>a-b).map(m => MONTHS[m-1]).join(", "));
+  if (state.genre.size) parts.push("Genre: " + [...state.genre].map(i => genres[i]).join(", "));
+  if (state.store.size) parts.push("Storefront: " + [...state.store].map(i => DATA.stores[i][0]).join(", "));
+  if (state.region.size) parts.push("Region: " + [...state.region].map(i => regionGroups[i]).join(", "));
+  const n = parts.length;
+  const op = n === 0 ? "" : n === 1 ? " (slice)" : " (dice)";
+  document.getElementById("status").innerHTML = n ? "<b>Filtered" + op + ":</b> " + parts.join(" · ")
+    : "Showing <b>all data</b>. Click the chips or the chart bars to filter — every visual updates together.";
+}
+
+// ----------------------------------------------------------------- charts
+Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+Chart.defaults.color = C.grey;
+Chart.defaults.animation.duration = 250;
+const grid = { color: C.line };
+const tooltipMoney = { callbacks: { label: c => " " + c.dataset.label + ": " + money0(c.parsed.y ?? c.parsed.x) } };
+
+const trend = new Chart(document.getElementById("c-trend"), {
+  type: "bar",
+  data: { labels: [], datasets: [
+    { label: "Full-price net sales", data: [], backgroundColor: C.teal, stack: "s" },
+    { label: "Discounted net sales", data: [], backgroundColor: C.coral, stack: "s" } ] },
+  options: { maintainAspectRatio: false,
+    plugins: { legend: { position: "top", align: "start", labels: { boxWidth: 12, color: C.navy } }, tooltip: tooltipMoney },
+    scales: { x: { stacked: true, grid: { display: false } },
+              y: { stacked: true, grid, ticks: { callback: v => moneyK(v) } } },
+    onClick: (e, els) => { if (state.drillMonth === null && els.length) { state.drillMonth = trend.$months[els[0].index]; render(); } },
+    onHover: (e, els) => { e.native.target.style.cursor = state.drillMonth === null && els.length ? "pointer" : "default"; } }
+});
+
+function hbar(id, color, fmt, onPick) {
+  return new Chart(document.getElementById(id), {
+    type: "bar", data: { labels: [], datasets: [{ label: "", data: [], backgroundColor: color, borderRadius: 4 }] },
+    options: { indexAxis: "y", maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => " " + fmt(c.parsed.x) } } },
+      scales: { x: { grid, ticks: { callback: v => fmt(v) } }, y: { grid: { display: false }, ticks: { color: C.navy } } },
+      onClick: onPick ? (e, els) => { if (els.length) onPick(els[0].index); } : undefined,
+      onHover: onPick ? (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; } : undefined }
+  });
+}
+function vbar(id, color, onPick) {
+  return new Chart(document.getElementById(id), {
+    type: "bar", data: { labels: [], datasets: [{ label: "Licenses", data: [], backgroundColor: color, borderRadius: 4 }] },
+    options: { maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => " " + int(c.parsed.y) + " licenses" } } },
+      scales: { x: { grid: { display: false }, ticks: { color: C.navy, maxRotation: 0, autoSkip: false } },
+                y: { grid, ticks: { callback: v => int(v) } } },
+      onClick: (e, els) => { if (els.length) onPick(els[0].index); },
+      onHover: (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; } }
+  });
+}
+const genreChart = hbar("c-genre", C.teal, moneyK, i => toggle("genre", genreChart.$ids[i]));
+const gamesChart = hbar("c-games", C.teal, moneyK, null);
+const storeChart = vbar("c-store", C.teal, i => toggle("store", storeChart.$ids[i]));
+const regionChart = vbar("c-region", C.mid, i => toggle("region", regionChart.$ids[i]));
+
+function highlight(ids, selected, base) {
+  return ids.map(id => selected.size === 0 || selected.has(id) ? base : "#C9D3DC");
+}
+
+// ----------------------------------------------------------------- render
+function render() {
+  syncChips();
+  const rows = DATA.facts.filter(r => passes(r));
+
+  // KPIs
+  let net = 0, gross = 0, disc = 0, lic = 0;
+  for (const r of rows) { gross += r[F.GROSS]; disc += r[F.DISC]; lic += r[F.Q]; }
+  net = gross - disc;
+  document.getElementById("k-net").textContent = money0(net);
+  document.getElementById("k-lic").textContent = int(lic);
+  document.getElementById("k-gross").textContent = money0(gross);
+  document.getElementById("k-disc").textContent = gross ? (100 * disc / gross).toFixed(1) + "%" : "–";
+  document.getElementById("k-avg").textContent = lic ? money2(net / lic) : "–";
+
+  // Trend: month level (roll-up) or day level (drill-down)
+  const back = document.getElementById("back");
+  if (state.drillMonth === null) {
+    const months = state.month.size ? [...state.month].sort((a,b)=>a-b) : MONTHS.map((_, i) => i + 1);
+    const full = {}, dsc = {};
+    months.forEach(m => { full[m] = 0; dsc[m] = 0; });
+    for (const r of rows) { const n = r[F.GROSS] - r[F.DISC]; if (r[F.DISC] > 0) dsc[r[F.M]] += n; else full[r[F.M]] += n; }
+    trend.$months = months;
+    trend.data.labels = months.map(m => MONTHS[m - 1]);
+    trend.data.datasets[0].data = months.map(m => full[m]);
+    trend.data.datasets[1].data = months.map(m => dsc[m]);
+    document.getElementById("trend-title").textContent = "Net sales by month — full price vs discounted";
+    document.getElementById("trend-hint").textContent = "Roll-up level: month. Click a month bar to drill down to its days.";
+    back.classList.remove("show");
+  } else {
+    const m = state.drillMonth, days = new Date(DATA.year, m, 0).getDate();
+    const full = Array(days).fill(0), dsc = Array(days).fill(0);
+    for (const r of rows) if (r[F.M] === m) { const n = r[F.GROSS] - r[F.DISC]; (r[F.DISC] > 0 ? dsc : full)[r[F.D] - 1] += n; }
+    trend.data.labels = full.map((_, i) => String(i + 1));
+    trend.data.datasets[0].data = full;
+    trend.data.datasets[1].data = dsc;
+    const names = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    document.getElementById("trend-title").textContent = "Drill-down: daily net sales in " + names[m - 1] + " " + DATA.year;
+    document.getElementById("trend-hint").textContent = "Drill-down level: day. Use the button to roll back up to months.";
+    back.classList.add("show");
+  }
+  trend.update();
+
+  // Genre (ignores its own filter so the other genres stay visible, like a Power BI cross-highlight)
+  const gNet = genres.map(() => 0);
+  for (const r of DATA.facts) if (passes(r, "genre")) gNet[gameGenre[r[F.G]]] += r[F.GROSS] - r[F.DISC];
+  const gOrder = genres.map((_, i) => i).sort((a, b) => gNet[b] - gNet[a]);
+  genreChart.$ids = gOrder;
+  genreChart.data.labels = gOrder.map(i => genres[i]);
+  genreChart.data.datasets[0].data = gOrder.map(i => gNet[i]);
+  genreChart.data.datasets[0].backgroundColor = highlight(gOrder, state.genre, C.teal);
+  genreChart.update();
+
+  // Top 10 games
+  const gameNet = DATA.games.map(() => 0);
+  for (const r of rows) gameNet[r[F.G]] += r[F.GROSS] - r[F.DISC];
+  const top = DATA.games.map((_, i) => i).filter(i => gameNet[i] > 0).sort((a, b) => gameNet[b] - gameNet[a]).slice(0, 10);
+  gamesChart.data.labels = top.map(i => DATA.games[i][0]);
+  gamesChart.data.datasets[0].data = top.map(i => gameNet[i]);
+  gamesChart.data.datasets[0].backgroundColor = top.map((_, k) => k < 3 ? C.teal : C.mid);
+  gamesChart.update();
+
+  // Storefronts and regions (licenses)
+  const sLic = DATA.stores.map(() => 0);
+  for (const r of DATA.facts) if (passes(r, "store")) sLic[r[F.S]] += r[F.Q];
+  const sOrder = DATA.stores.map((_, i) => i).sort((a, b) => sLic[b] - sLic[a]);
+  storeChart.$ids = sOrder;
+  storeChart.data.labels = sOrder.map(i => [DATA.stores[i][0], "(" + DATA.stores[i][1] + ")"]);
+  storeChart.data.datasets[0].data = sOrder.map(i => sLic[i]);
+  storeChart.data.datasets[0].backgroundColor = highlight(sOrder, state.store, C.teal);
+  storeChart.update();
+
+  const rLic = regionGroups.map(() => 0);
+  for (const r of DATA.facts) if (passes(r, "region")) rLic[regionGroupOf[r[F.R]]] += r[F.Q];
+  const rOrder = regionGroups.map((_, i) => i).sort((a, b) => rLic[b] - rLic[a]);
+  regionChart.$ids = rOrder;
+  const wrap = s => s.includes(" & ") ? [s.split(" & ")[0], "& " + s.split(" & ")[1]] : s.split(" ");
+  regionChart.data.labels = rOrder.map(i => wrap(regionGroups[i]));
+  regionChart.data.datasets[0].data = rOrder.map(i => rLic[i]);
+  regionChart.data.datasets[0].backgroundColor = highlight(rOrder, state.region, C.mid);
+  regionChart.update();
+
+  // Pivot: month x storefront
+  const months = state.month.size ? [...state.month].sort((a,b)=>a-b) : MONTHS.map((_, i) => i + 1);
+  const cell = {}; const colTot = DATA.stores.map(() => 0);
+  for (const r of rows) { const k = r[F.M] + "|" + r[F.S]; const n = r[F.GROSS] - r[F.DISC]; cell[k] = (cell[k] || 0) + n; colTot[r[F.S]] += n; }
+  let html = "<thead><tr><th>Month</th>" + DATA.stores.map(s => "<th>" + s[0] + " (" + s[1] + ")</th>").join("") + "<th>Total</th></tr></thead><tbody>";
+  for (const m of months) {
+    const vals = DATA.stores.map((_, s) => cell[m + "|" + s] || 0);
+    html += "<tr><td>" + MONTHS[m - 1] + "</td>" + vals.map(v => "<td>" + money0(v) + "</td>").join("") + "<td><b>" + money0(vals.reduce((a, b) => a + b, 0)) + "</b></td></tr>";
+  }
+  html += "</tbody><tfoot><tr><td>Total</td>" + colTot.map(v => "<td>" + money0(v) + "</td>").join("") + "<td>" + money0(net) + "</td></tr></tfoot>";
+  document.getElementById("pivot").innerHTML = html;
+}
+
+// Reconciliation note: unfiltered dashboard total vs the warehouse total
+(function () {
+  let net = 0; for (const r of DATA.facts) net += r[F.GROSS] - r[F.DISC];
+  const wh = Number(DATA.warehouseNetSales);
+  const same = Math.abs(net - wh) < 0.005;
+  document.getElementById("recon").innerHTML = same
+    ? '<span class="ok">✓ Reconciled:</span> unfiltered net sales ' + money2(net) + ' = warehouse total ' + money2(wh) + " · " + int(DATA.facts.length) + " fact rows"
+    : "Dashboard total " + money2(net) + " differs from warehouse total " + money2(wh);
+})();
+
+buildChips("f-month", MONTHS, "month");
+buildChips("f-genre", genres, "genre");
+buildChips("f-store", DATA.stores.map(s => s[0]), "store");
+buildChips("f-region", regionGroups, "region");
+document.getElementById("reset").addEventListener("click", () => {
+  for (const k of ["month", "genre", "store", "region"]) state[k].clear();
+  state.drillMonth = null; render();
+});
+document.getElementById("back").addEventListener("click", () => { state.drillMonth = null; render(); });
+render();
+</script>
+</body>
+</html>

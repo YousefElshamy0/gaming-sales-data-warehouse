@@ -87,23 +87,6 @@ WHERE NOT EXISTS (SELECT 1 FROM DimRegion d WHERE d.country = r.country);
 -- ---------------------------------------------------------------------
 DROP TABLE IF EXISTS stg_sales_clean;
 CREATE TABLE stg_sales_clean AS
-WITH parsed AS (
-    SELECT
-        s.*,
-        TRIM(s.line_id)                       AS c_line_id,
-        CASE
-            WHEN TRIM(s.sale_date) LIKE '__/__/____' THEN STR_TO_DATE(TRIM(s.sale_date), '%d/%m/%Y')
-            ELSE STR_TO_DATE(TRIM(s.sale_date), '%Y-%m-%d')
-        END                                   AS c_sale_date,
-        UPPER(TRIM(s.game_id))                AS c_game_id,
-        UPPER(TRIM(s.storefront_id))          AS c_storefront_id,
-        UPPER(TRIM(s.country))                AS c_country,
-        CAST(TRIM(s.quantity) AS SIGNED)      AS c_quantity,
-        CAST(TRIM(s.unit_list_price) AS DECIMAL(10,2)) AS c_price,
-        CAST(TRIM(s.discount_amount) AS DECIMAL(12,2)) AS c_discount,
-        ROW_NUMBER() OVER (PARTITION BY TRIM(s.line_id)) AS row_num
-    FROM stg_sales s
-)
 SELECT
     p.*,
     dd.date_key,
@@ -123,7 +106,24 @@ SELECT
           OR p.c_discount > p.c_quantity * p.c_price THEN 'Invalid discount'
         ELSE NULL                        -- NULL = valid row
     END AS reject_reason
-FROM parsed p
+FROM (
+    -- parsed: every staging row with cleaned, typed columns
+    SELECT
+        s.*,
+        TRIM(s.line_id)                       AS c_line_id,
+        CASE
+            WHEN TRIM(s.sale_date) LIKE '__/__/____' THEN STR_TO_DATE(TRIM(s.sale_date), '%d/%m/%Y')
+            ELSE STR_TO_DATE(TRIM(s.sale_date), '%Y-%m-%d')
+        END                                   AS c_sale_date,
+        UPPER(TRIM(s.game_id))                AS c_game_id,
+        UPPER(TRIM(s.storefront_id))          AS c_storefront_id,
+        UPPER(TRIM(s.country))                AS c_country,
+        CAST(TRIM(s.quantity) AS SIGNED)      AS c_quantity,
+        CAST(TRIM(s.unit_list_price) AS DECIMAL(10,2)) AS c_price,
+        CAST(TRIM(s.discount_amount) AS DECIMAL(12,2)) AS c_discount,
+        ROW_NUMBER() OVER (PARTITION BY TRIM(s.line_id)) AS row_num
+    FROM stg_sales s
+) p
 LEFT JOIN DimDate       dd ON dd.full_date      = p.c_sale_date
 LEFT JOIN DimGame       dg ON dg.game_id        = p.c_game_id
 LEFT JOIN DimStorefront ds ON ds.storefront_id  = p.c_storefront_id
