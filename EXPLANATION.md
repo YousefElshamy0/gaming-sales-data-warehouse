@@ -73,7 +73,7 @@ To make the data realistic, the script:
 
 ## 4. Step-by-step walkthrough of the SQL
 
-The scripts run in order. `run_pipeline.ps1` runs them all and saves each result in `output/`.
+The scripts run in order. `python run_pipeline.py` runs them all (on Windows, macOS or Linux), saves each result in `output/` and rebuilds the dashboard.
 
 ### `00_setup.sql` — one-time setup (run as root)
 Creates the `dih_dw` database and a dedicated `dw_user` account, and turns on `local_infile` so CSV files can be loaded from the client.
@@ -142,7 +142,7 @@ Each check prints **PASS** or **FAIL**. All of them pass:
 Reconciliation is the key idea: totals calculated directly from the source must equal the totals in the warehouse. If they match, nothing was lost or double-counted.
 
 ### `05_analysis.sql` — answers, OLAP and views
-It contains the queries for the three business questions, one labelled query for each OLAP operation, and three **views** for Power BI: `vw_sales_detail`, `vw_monthly_sales` and `vw_game_performance`.
+It contains the queries for the three business questions, one labelled query for each OLAP operation, and three **views** for BI tools: `vw_sales_detail`, `vw_monthly_sales` and `vw_game_performance`.
 
 ---
 
@@ -178,14 +178,26 @@ Total for 2025: **$528,804.78 net sales** from **13,299 licenses**. Discounts we
 
 ---
 
-## 7. Power BI dashboard
-Power BI connects to `dih_dw`, imports the five star-schema tables and keeps the same one-to-many relationships. DAX measures (`Net Sales`, `Licenses Sold`, `Discount %`, `Discounted Net Sales`) drive KPI cards, a monthly trend, game, genre, storefront and region charts, and slicers. Step-by-step instructions are in [docs/powerbi_guide.md](docs/powerbi_guide.md).
+## 7. Interactive dashboard
 
+`dashboard/index.html` is a single HTML file that opens **offline in any browser** on Windows, macOS or Linux, with no installation. `dashboard/build_dashboard.py` builds it from the warehouse: it reads `FactSales` joined to its dimensions and embeds the 9,960 fact rows together with the Chart.js charting library. `run_pipeline.py` rebuilds it automatically.
+
+![Dashboard](docs/images/dashboard.png)
+
+| Feature | Data warehouse idea it shows |
+|---|---|
+| Month / genre / storefront / region chips, or clicking a bar | **Slice** (one dimension filtered) and **dice** (several dimensions); the status line names which one |
+| Click a month bar → daily bars → "Back to months" | **Drill-down** and **roll-up** along the date hierarchy |
+| Month × storefront table with totals | **Pivot** |
+| KPI cards (net sales, licenses, gross, discount %, average price) | Additive **measures** summed over the filtered facts |
+| Footer "✓ Reconciled" | The unfiltered dashboard total equals the warehouse total ($528,804.78) |
+
+The same star schema can also be loaded into Power BI by following [docs/powerbi_guide.md](docs/powerbi_guide.md) (optional, Windows only).
 ---
 
 ## 8. Design decisions (the "why")
 
-- **Why a star schema and not a snowflake?** Fewer joins (one per dimension), simpler queries and a model that Power BI and business users understand immediately. The data is small, so the extra storage from not normalizing doesn't matter.
+- **Why a star schema and not a snowflake?** Fewer joins (one per dimension), simpler queries and a model that BI tools and business users understand immediately. The data is small, so the extra storage from not normalizing doesn't matter.
 - **Why the lowest grain (sales line)?** You can always add detail up into totals, but you can never break totals back down into detail. Keeping line-level facts allows every possible report.
 - **Why surrogate keys?** They protect the warehouse if source IDs change or get reused, keep joins on small integers, and decouple the warehouse from the source systems.
 - **Why keep `source_line_id`?** For traceability (any fact can be traced to its source row) and to prevent duplicate loads.
@@ -228,23 +240,26 @@ Power BI connects to `dih_dw`, imports the five star-schema tables and keeps the
 
 ## 11. How to run it
 
-See [README.md](README.md). In short:
-1. Copy `config/mysql_dw.example.cnf` to `config/mysql_dw.cnf` and set a password. Put the same password in `sql/00_setup.sql` and run that script once as MySQL root.
-2. Run `.\run_pipeline.ps1` from the project folder in PowerShell.
-3. Check that `output/04_checks.txt` shows only PASS.
-4. Or skip steps 2–3 and restore the finished warehouse with `mysql -u root -p < sql\dih_dw_backup.sql`.
+See [README.md](README.md). In short, from the project folder on any computer with MySQL 8+ and Python 3:
+```
+python setup.py          # once: asks for the MySQL root password, creates the database and login
+python run_pipeline.py   # every time: data → staging → schema → ETL → checks → analysis → dashboard
+```
+Then check that `output/04_checks.txt` shows only PASS, and open `dashboard/index.html`. To skip the pipeline, restore the finished warehouse with `mysql -u root -p < sql/dih_dw_backup.sql`.
 
 ## 12. Repository contents
 
 | Path | Contents |
 |---|---|
+| `setup.py` | One-time database setup (any OS) |
+| `run_pipeline.py` | Runs the whole pipeline in order (any OS); `run_pipeline.ps1` is a Windows shortcut |
 | `generate_data.py` | Synthetic data generator |
-| `run_pipeline.ps1` | Runs the whole pipeline in order |
 | `data/` | The three source CSV files |
 | `sql/` | Setup, staging, schema, ETL, checks, analysis, and a full backup |
+| `dashboard/` | Offline interactive dashboard (`index.html`) and the script that builds it |
 | `output/` | Saved results of each SQL step |
 | `docs/Final_Report.docx` / `.pdf` | Final report |
 | `docs/Presentation.pptx` / `.pdf` | Presentation slides with speaker notes |
-| `docs/images/` | Diagrams and charts |
-| `docs/powerbi_guide.md` | How to build the Power BI dashboard |
+| `docs/images/` | Diagrams, charts and dashboard screenshots |
+| `docs/powerbi_guide.md` | Optional: the same dashboard in Power BI |
 | `docs/schema_diagram.md` | Star schema diagram (Mermaid) |

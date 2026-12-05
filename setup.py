@@ -25,7 +25,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from run_pipeline import CNF, ROOT, find_mysql
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from run_pipeline import CNF, ROOT, find_mysql  # noqa: E402
 
 
 def mysql_as_admin(mysql, user, password, sql_text):
@@ -51,8 +52,11 @@ def main():
                  "or set MYSQL_EXE to the full path of mysql / mysql.exe, then run again.")
     print(f"Using mysql client: {mysql}")
 
-    admin = input("MySQL admin user [root]: ").strip() or "root"
-    admin_pw = getpass.getpass(f"Password for MySQL user '{admin}' (typing is hidden): ")
+    # Optional: MYSQL_ADMIN_USER / MYSQL_ADMIN_PASSWORD skip the questions (for scripted use)
+    admin = os.environ.get("MYSQL_ADMIN_USER") or input("MySQL admin user [root]: ").strip() or "root"
+    admin_pw = os.environ.get("MYSQL_ADMIN_PASSWORD")
+    if admin_pw is None:
+        admin_pw = getpass.getpass(f"Password for MySQL user '{admin}' (typing is hidden): ")
 
     alphabet = string.ascii_letters + string.digits
     dw_pw = "".join(secrets.choice(alphabet) for _ in range(20))

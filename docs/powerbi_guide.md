@@ -1,4 +1,6 @@
-# Power BI Dashboard – Build Guide
+# Power BI Dashboard – Build Guide (optional)
+
+> The project's main dashboard is `dashboard/index.html`, which opens offline in any browser and needs no setup. This guide is an optional extra for rebuilding the same dashboard in Power BI Desktop, which runs on Windows only.
 
 You build this dashboard by hand in **Power BI Desktop**. It takes about 30–45 minutes. Run the pipeline first so the `dih_dw` database has data.
 

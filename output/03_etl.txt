@@ -1,16 +1,16 @@
-+-------------------+-----------+
-| step              | row_count |
-+-------------------+-----------+
-| Staging rows      |     10020 |
-| Rejected rows     |        60 |
-| Rows in FactSales |      9960 |
-+-------------------+-----------+
-+-----------------------+-----------+
-| reject_reason         | row_count |
-+-----------------------+-----------+
-| Duplicate line_id     |        20 |
-| Unknown game_id       |        15 |
-| Quantity must be > 0  |        10 |
-| Unknown storefront_id |        10 |
-| Price must be > 0     |         5 |
-+-----------------------+-----------+
++-------------------+-----------+
+| step              | row_count |
++-------------------+-----------+
+| Staging rows      |     10020 |
+| Rejected rows     |        60 |
+| Rows in FactSales |      9960 |
++-------------------+-----------+
++-----------------------+-----------+
+| reject_reason         | row_count |
++-----------------------+-----------+
+| Duplicate line_id     |        20 |
+| Unknown game_id       |        15 |
+| Quantity must be > 0  |        10 |
+| Unknown storefront_id |        10 |
+| Price must be > 0     |         5 |
++-----------------------+-----------+
