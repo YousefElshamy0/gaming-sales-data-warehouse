@@ -1,0 +1,14 @@
+# Local MySQL login (contains a password) - copy config/mysql_dw.example.cnf instead
+config/mysql_dw.cnf
+
+# Local scratch / packaging
+tmp/
+output/pdf/
+*.zip
+*.log
+PROJECT_PROMPT.md
+Gaming_Company_Data_Warehouse_Proposal*.pdf
+
+# Office lock files
+~$*
+.~lock.*#

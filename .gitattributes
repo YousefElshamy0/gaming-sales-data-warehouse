@@ -1,0 +1,4 @@
+# Keep data files byte-for-byte (LOAD DATA expects LF line endings)
+*.csv -text
+*.sql text eol=lf
+
